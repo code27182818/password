@@ -1,0 +1,38 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>パスワード総当たり</title>
+  <style>
+    :root{--bg:#0b0d12;--fg:#e6e9ef;--muted:#9aa4b2;--acc:#00e587;--card:#131722;--warn:#ffd166;--err:#ff6b6b;--ok:#86efac}
+    html,body{background:var(--bg);color:var(--fg);font-family:ui-sans-serif,system-ui,Segoe UI,Roboto,Helvetica,Arial,"Apple Color Emoji","Segoe UI Emoji";}
+    h1{font-weight:800;letter-spacing:.02em}
+    .wrap{max-width:1000px;margin:24px auto;padding:0 16px}
+    .card{background:var(--card);border:1px solid #22293a;border-radius:16px;padding:16px 16px 8px 16px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+    .row{display:block;margin:8px 0}
+    label{display:inline-block;margin:4px 8px 4px 0}
+    input[type="text"], input[type="number"], select{width:100%;box-sizing:border-box;background:#0f1420;color:var(--fg);border:1px solid #2a3246;border-radius:10px;padding:10px 12px;outline:none}
+    button{cursor:pointer;border:none;border-radius:12px;padding:10px 14px;margin-right:8px;background:#1b2333;color:var(--fg);box-shadow:0 4px 14px rgba(0,0,0,.25)}
+    button.primary{background:linear-gradient(90deg,#00e587,#37f7d0)}
+    button.stop{background:linear-gradient(90deg,#ff6b6b,#ff9b6b)}
+    button:disabled{opacity:.5;cursor:not-allowed}
+    .mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+    button{color:var(--ok)}
+    .card{text-align: center;flex-direction: column;display: flex;gap: 10px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1 style="text-align: center;">パスワード総当たり</h1>
+    <p class="muted" style="text-align: center;">学習・検証目的専用。外部システムへの使用は禁止です。</p>
+
+    <div class="card">
+      <a href="pass.html"><button>パスワード</button></a>
+      <a href="pass1.html"><button>ハッシュ</button></a>
+    </div>
+  </div>
+
+</body>
+</html>

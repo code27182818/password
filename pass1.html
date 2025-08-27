@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>パスワード総当たり（ローカル・学習目的）</title>
+  <style>
+    :root{--bg:#0b0d12;--fg:#e6e9ef;--muted:#9aa4b2;--acc:#00e587;--card:#131722;--warn:#ffd166;--err:#ff6b6b;--ok:#86efac}
+    html,body{background:var(--bg);color:var(--fg);font-family:ui-sans-serif,system-ui,Segoe UI,Roboto,Helvetica,Arial,"Apple Color Emoji","Segoe UI Emoji";}
+    h1{font-weight:800;letter-spacing:.02em}
+    .wrap{max-width:1000px;margin:24px auto;padding:0 16px}
+    .card{background:var(--card);border:1px solid #22293a;border-radius:16px;padding:16px 16px 8px 16px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+    .row{display:block;margin:8px 0}
+    label{display:inline-block;margin:4px 8px 4px 0}
+    input[type="text"], input[type="number"], select, textarea{width:100%;box-sizing:border-box;background:#0f1420;color:var(--fg);border:1px solid #2a3246;border-radius:10px;padding:10px 12px;outline:none}
+    textarea{min-height:70px}
+    code.k{background:#0f1420;border:1px solid #2a3246;border-radius:8px;padding:2px 6px}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+    .btns{margin-top:8px}
+    button{cursor:pointer;border:none;border-radius:12px;padding:10px 14px;margin-right:8px;background:#1b2333;color:var(--fg);box-shadow:0 4px 14px rgba(0,0,0,.25)}
+    button.primary{background:linear-gradient(90deg,#00e587,#37f7d0)}
+    button.stop{background:linear-gradient(90deg,#ff6b6b,#ff9b6b)}
+    button:disabled{opacity:.5;cursor:not-allowed}
+    .muted{color:var(--muted)}
+    .mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+    .stat{display:inline-block;min-width:10ch}
+    .bar{height:10px;background:#0f1420;border:1px solid #2a3246;border-radius:999px;overflow:hidden}
+    .bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#00e587,#37f7d0)}
+    .foot{font-size:.9em;color:var(--muted);margin-top:8px}
+    .warn{color:var(--warn)}
+    .ok{color:var(--ok)}
+    details{border:1px dashed #2a3246;border-radius:12px;padding:8px;margin-top:12px}
+    summary{cursor:pointer}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>パスワード総当たり</h1>
+    <p class="muted">このページは <strong>学習・検証目的</strong> のローカルツールです。他者のアカウントやシステムへ無断で試す行為は違法です。自分のデータのみで使用してください。</p>
+
+    <div class="card">
+      <div class="row grid2">
+        <div>
+          <label>ハッシュアルゴリズム</label>
+          <select id="algo">
+            <option value="SHA-256">SHA-256</option>
+            <option value="SHA-1">SHA-1</option>
+            <option value="SHA-384">SHA-384</option>
+            <option value="SHA-512">SHA-512</option>
+          </select>
+        </div>
+        <div>
+          <label>目標ハッシュ（16進）</label>
+          <input id="targetHash" type="text" placeholder="例: ef92b778... (hex)" />
+        </div>
+      </div>
+
+      <div class="row">
+        <label>文字セット</label>
+        <div class="row grid3">
+          <label><input type="checkbox" id="lower" checked> a–z</label>
+          <label><input type="checkbox" id="upper"> A–Z</label>
+          <label><input type="checkbox" id="digits" checked> 0–9</label>
+        </div>
+        <div class="row grid2">
+          <label><input type="checkbox" id="symbols"> 記号（!"#$%&'()*+,-./:;<=>?@[\]^_`{|}~）</label>
+          <label><input type="checkbox" id="space"> スペース</label>
+        </div>
+        <div class="row">
+          <label>カスタム文字セット（上の選択に <em>追加</em> ）</label>
+          <input id="custom" type="text" placeholder="例: あいうえお or _-@" />
+        </div>
+      </div>
+
+      <div class="row grid3">
+        <div>
+          <label>最小長</label>
+          <input id="minLen" type="number" min="1" value="1">
+        </div>
+        <div>
+          <label>最大長</label>
+          <input id="maxLen" type="number" min="1" value="4">
+        </div>
+        <div>
+          <label>毎回の進捗通知間隔（試行回数）</label>
+          <input id="reportEvery" type="number" min="100" value="1000">
+        </div>
+      </div>
+
+      <details>
+        <summary>簡易デモ（既知の平文を対象に brute force）</summary>
+        <div class="row grid2">
+          <div>
+            <label>平文（デモ用・オプション）</label>
+            <input id="knownPlain" type="text" placeholder="ここに平文を入れると、その文字列に到達した時点で停止" />
+          </div>
+          <div>
+            <label>※ 平文が指定された場合、ハッシュ一致より優先して停止します。</label>
+          </div>
+        </div>
+      </details>
+
+      <div class="btns">
+        <button id="startBtn" class="primary">開始</button>
+        <button id="stopBtn" class="stop" disabled>停止</button>
+      </div>
+
+      <hr style="border-color:#202638">
+
+      <div class="row">
+        <div class="bar"><i id="bar"></i></div>
+      </div>
+
+      <div class="row mono">
+        <div class="stat">総候補数: <span id="total">0</span></div>
+        <div class="stat">試行済み: <span id="tried">0</span></div>
+        <div class="stat">進捗: <span id="pct">0.00%</span></div>
+      </div>
+      <div class="row mono">
+        <div class="stat">速度: <span id="rate">0</span> /秒</div>
+        <div class="stat">経過: <span id="elapsed">0.0</span>s</div>
+        <div class="stat">ETA: <span id="eta">—</span></div>
+      </div>
+      <div class="row mono">
+        <div>現在の候補: <span id="current">—</span></div>
+      </div>
+      <div class="row mono">
+        <div>結果: <span id="result">—</span></div>
+      </div>
+      <p class="foot">ヒント: 例として <code class="k">password</code> の SHA-256 は <code class="k">5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8</code> です。短い長さでお試しください。</p>
+    </div>
+  </div>
+
+  <script>
+    // ===== Utility functions =====
+    const $ = (sel) => document.querySelector(sel);
+    const hexToBytes = (hex) => {
+      const clean = hex.trim().toLowerCase().replace(/^0x/, "");
+      if (!/^([0-9a-f]{2})+$/i.test(clean)) return null;
+      const len = clean.length / 2;
+      const out = new Uint8Array(len);
+      for (let i = 0; i < len; i++) out[i] = parseInt(clean.substr(i*2,2), 16);
+      return out.buffer;
+    };
+    const toHex = (buf) => Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+    const sleepFrame = () => new Promise(r => setTimeout(r));
+
+    // ===== Build charset =====
+    function buildCharset(){
+      let set = '';
+      if ($('#lower').checked) set += 'abcdefghijklmnopqrstuvwxyz';
+      if ($('#upper').checked) set += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+      if ($('#digits').checked) set += '0123456789';
+      if ($('#symbols').checked) set += '!' + '"' + '#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~';
+      if ($('#space').checked) set += ' ';
+      set += $('#custom').value || '';
+      // remove duplicates while preserving order
+      const seen = new Set();
+      let out = '';
+      for (const ch of set){ if(!seen.has(ch)){ seen.add(ch); out += ch; } }
+      return out;
+    }
+
+    // ===== Total combinations =====
+    function totalComb(charsetLen, minLen, maxLen){
+      // Sum_{L=min}^{max} (charsetLen^L)
+      // Use BigInt for large counts
+      const B = BigInt(charsetLen);
+      let total = 0n;
+      for(let L=minLen; L<=maxLen; L++){
+        let pow = 1n;
+        for(let i=0;i<L;i++) pow *= B;
+        total += pow;
+      }
+      return total;
+    }
+
+    // ===== Worker (inline via Blob) =====
+    const workerSrc = `
+      const textEnc = new TextEncoder();
+      let running = false;
+      function strToBuf(s){ return textEnc.encode(s); }
+      function idxToStr(idxs, charset){
+        let s = '';
+        for (let i = 0; i < idxs.length; i++) s += charset[idxs[i]];
+        return s;
+      }
+      async function hashOf(s, algo){
+        const buf = strToBuf(s);
+        const dig = await crypto.subtle.digest(algo, buf);
+        return new Uint8Array(dig);
+      }
+      function eqBuf(a,b){
+        if (a.byteLength !== b.byteLength) return false;
+        for (let i=0;i<a.byteLength;i++){ if(a[i]!==b[i]) return false; }
+        return true;
+      }
+      function increment(idxs, base){
+        // odometer style increment; return true if overflowed (i.e., length exhausted)
+        let i = idxs.length - 1;
+        while (i >= 0){
+          if (idxs[i] + 1 < base){ idxs[i]++; return false; }
+          idxs[i] = 0; i--;
+        }
+        return true; // overflow
+      }
+      function* lengths(minLen, maxLen){
+        for(let L=minLen; L<=maxLen; L++) yield L;
+      }
+      self.onmessage = async (ev) => {
+        const {type, payload} = ev.data;
+        if (type === 'stop'){ running = false; return; }
+        if (type === 'start'){
+          const {algo, targetHashBytes, charset, minLen, maxLen, reportEvery, knownPlain} = payload;
+          running = true;
+          const base = charset.length;
+          let tried = 0n;
+          let startedAt = performance.now();
+          let prevReportAt = startedAt;
+          let lastTried = 0n;
+
+          for (const L of lengths(minLen, maxLen)){
+            if (!running) break;
+            let idxs = new Array(L).fill(0);
+            while (running){
+              const candidate = idxToStr(idxs, charset);
+              if (knownPlain && candidate === knownPlain){
+                running = false;
+                self.postMessage({type:'found', payload:{candidate, reason:'PLAIN'} });
+                break;
+              }
+              const dig = await crypto.subtle.digest(algo, new TextEncoder().encode(candidate));
+              if (eqBuf(new Uint8Array(dig), new Uint8Array(targetHashBytes))){
+                running = false;
+                self.postMessage({type:'found', payload:{candidate, reason:'HASH'} });
+                break;
+              }
+              tried++;
+              if (tried % BigInt(reportEvery) === 0n){
+                const now = performance.now();
+                const dt = (now - prevReportAt) / 1000;
+                const rate = Number((tried - lastTried)) / dt;
+                self.postMessage({type:'progress', payload:{tried: tried.toString(), current: candidate, rate} });
+                prevReportAt = now; lastTried = tried;
+              }
+              if (increment(idxs, base)) break; // next length
+            }
+            // small yield to keep UI responsive
+            await new Promise(r=>setTimeout(r,0));
+          }
+          if (running){
+            running = false;
+            self.postMessage({type:'done'});
+          }
+        }
+      };
+    `;
+
+    const worker = new Worker(URL.createObjectURL(new Blob([workerSrc], {type:'application/javascript'})));
+
+    let startTime = 0;
+    let totalCount = 0n;
+    let triedCount = 0n;
+
+    function updateStats({current, rate}){
+      const elapsed = (performance.now() - startTime) / 1000;
+      $('#elapsed').textContent = elapsed.toFixed(1);
+      if (rate && isFinite(rate)) $('#rate').textContent = Math.round(rate).toLocaleString();
+      if (current) $('#current').textContent = current;
+      const pct = totalCount > 0n ? Number((triedCount * 10000n) / totalCount) / 100 : 0;
+      $('#pct').textContent = pct.toFixed(2) + '%';
+      $('#bar').style.width = Math.min(100, pct) + '%';
+      const remaining = (totalCount > triedCount) ? Number(totalCount - triedCount) : 0;
+      const rateNum = parseFloat($('#rate').textContent.replace(/,/g,'')) || 0;
+      const etaSec = rateNum > 0 ? remaining / rateNum : NaN;
+      $('#eta').textContent = isFinite(etaSec) ? (etaSec>86400? (etaSec/86400).toFixed(1)+'d' : (etaSec>3600? (etaSec/3600).toFixed(1)+'h' : (etaSec>60? (etaSec/60).toFixed(1)+'m' : etaSec.toFixed(1)+'s'))) : '—';
+    }
+
+    worker.onmessage = (ev) => {
+      const {type, payload} = ev.data;
+      if (type === 'progress'){
+        triedCount = BigInt(payload.tried);
+        updateStats({current: payload.current, rate: payload.rate});
+        $('#tried').textContent = Number(triedCount) ? Number(triedCount).toLocaleString() : triedCount.toString();
+      } else if (type === 'found'){
+        $('#stopBtn').disabled = true; $('#startBtn').disabled = false;
+        triedCount++; // include successful one
+        updateStats({});
+        const reason = payload.reason === 'PLAIN' ? '既知平文に到達' : 'ハッシュ一致';
+        $('#result').innerHTML = `<span class="ok">見つかりました</span>（${reason}）: <b class="mono">${payload.candidate}</b>`;
+      } else if (type === 'done'){
+        $('#stopBtn').disabled = true; $('#startBtn').disabled = false;
+        $('#result').innerHTML = `<span class="warn">全探索が終了しましたが一致は見つかりませんでした。</span>`;
+      }
+    };
+
+    $('#startBtn').addEventListener('click', async () => {
+      const algo = $('#algo').value;
+      const targetHex = ($('#targetHash').value || '').trim();
+      const targetBytes = hexToBytes(targetHex);
+      if (!targetBytes){ alert('目標ハッシュ（16進）を正しく入力してください。'); return; }
+      const minLen = Math.max(1, parseInt($('#minLen').value || '1', 10));
+      const maxLen = Math.max(minLen, parseInt($('#maxLen').value || String(minLen), 10));
+      const charset = buildCharset();
+      if (!charset){ alert('文字セットが空です。少なくとも1文字を選択/入力してください。'); return; }
+      const reportEvery = Math.max(100, parseInt($('#reportEvery').value || '1000', 10));
+      const knownPlain = ($('#knownPlain').value || '').toString();
+
+      totalCount = totalComb(charset.length, minLen, maxLen);
+      triedCount = 0n;
+      $('#total').textContent = (Number(totalCount) ? Number(totalCount).toLocaleString() : totalCount.toString());
+      $('#tried').textContent = '0';
+      $('#pct').textContent = '0.00%';
+      $('#bar').style.width = '0%';
+      $('#result').textContent = '—';
+      $('#current').textContent = '—';
+      $('#rate').textContent = '0';
+      $('#eta').textContent = '—';
+      startTime = performance.now();
+
+      $('#startBtn').disabled = true; $('#stopBtn').disabled = false;
+      worker.postMessage({type:'start', payload:{ algo, targetHashBytes: targetBytes, charset, minLen, maxLen, reportEvery, knownPlain }});
+    });
+
+    $('#stopBtn').addEventListener('click', () => {
+      worker.postMessage({type:'stop'});
+      $('#stopBtn').disabled = true; $('#startBtn').disabled = false;
+      $('#result').innerHTML = `<span class="warn">停止しました。</span>`;
+    });
+  </script>
+</body>
+</html>
